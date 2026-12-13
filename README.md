@@ -1,6 +1,6 @@
 # Pocket for SillyTavern — compatibility fork
 
-> **Pocket was not created by me.** The original extension was made by **kittyafterdark and the original Pocket contributors**. This repository is only a SillyTavern compatibility fork; Sir1dle maintains the port, not the original project.
+> **Pocket was not created by me.** The original extension was made by **kittyafterdark and the original Pocket contributors**. This repository is only a SillyTavern compatibility fork; I maintain the port, not the original project.
 >
 > **Original project:** [kittyafterdark/Pocket](https://github.com/kittyafterdark/Pocket). Please credit and support the original authors.
 >
