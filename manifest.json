@@ -6,7 +6,8 @@
   "js": "dist/sillytavern.js",
   "css": "",
   "author": "kittyafterdark; SillyTavern port by Sir1dle",
-  "version": "0.6.0-st.1",
+  "version": "0.6.0-st.2",
+  "description": "SillyTavern compatibility fork of kittyafterdark/Pocket. Original Pocket is not by Sir1dle.",
   "homePage": "https://github.com/Sir1dle/Pocket-SillyTavern",
   "auto_update": true
 }

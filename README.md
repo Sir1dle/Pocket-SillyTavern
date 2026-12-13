@@ -1,8 +1,14 @@
-<img width="1254" height="1254" alt="image" src="https://github.com/user-attachments/assets/5cae7d35-77d1-450b-9007-5e81ba1f9af2" />
+# Pocket for SillyTavern — compatibility fork
 
-# Pocket
+> **Pocket was not created by Sir1dle.** The original extension was made by **kittyafterdark and the original Pocket contributors**. This repository is only a SillyTavern compatibility fork; Sir1dle maintains the port, not the original project.
+>
+> **Original project:** [kittyafterdark/Pocket](https://github.com/kittyafterdark/Pocket). Please credit and support the original authors.
+>
+> **Install this fork:** `https://github.com/Sir1dle/Pocket-SillyTavern`. See [the SillyTavern setup guide](README-SILLYTAVERN.md) for installation, model connections and the optional independent API. The upstream Lumiverse documentation below is preserved.
 
-> **SillyTavern fork:** install `https://github.com/Sir1dle/Pocket-SillyTavern` in Extensions. The native handset and optional independent API setup are documented in [README-SILLYTAVERN.md](README-SILLYTAVERN.md). The upstream Lumiverse documentation below is preserved.
+<img width="1254" height="1254" alt="Pocket artwork from the original project" src="https://github.com/user-attachments/assets/5cae7d35-77d1-450b-9007-5e81ba1f9af2" />
+
+## Upstream Pocket documentation
 
 Pocket is a live-mounted Lumiverse Spindle extension with persistent in-world phones for roleplay chats and independent Freeform sessions.
 

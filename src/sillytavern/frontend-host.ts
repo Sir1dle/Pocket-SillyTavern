@@ -67,6 +67,24 @@ export function createFrontendHost(options: FrontendHostOptions): any {
     .pocket-st-float{position:fixed;z-index:3100;box-sizing:border-box;max-width:100vw;max-height:100dvh}
     .pocket-st-float-content{width:100%;height:100%;min-width:0;min-height:0}
     .pocket-st-float[hidden],.pocket-st-float-content[hidden],.pocket-st-drawer-content[hidden]{display:none!important}
+    dialog.pocket-st-modal{--lumiverse-primary:#6e5135;--lumiverse-text:#30291f;--lumiverse-text-muted:#665b4a;--lumiverse-border:#ccbea6;--lumiverse-bg-elevated:#efe5d2;--lumiverse-fill:#e6d8bf;--lumiverse-fill-subtle:#f4eddf;--lumiverse-text-on-primary:#fff7e9;color-scheme:light;background:#f4eddf;color:#30291f;border:1px solid #c9b99a;border-radius:16px;padding:20px;box-shadow:0 20px 70px #221c1466;font:400 14px/1.6 system-ui,sans-serif}
+    dialog.pocket-st-modal::backdrop{background:#221c1494}
+    .pocket-st-modal>header{display:flex;align-items:center;justify-content:space-between;gap:16px;position:sticky;top:0;z-index:1;padding:4px 0 14px;background:#f4eddf;border-bottom:1px solid #ccbea6;margin-bottom:18px}
+    .pocket-st-modal>header>strong{font-size:18px;color:#30291f}
+    .pocket-st-modal .lp-setup .lp-copy{font-size:14px;line-height:1.65;color:#665b4a}
+    .pocket-st-modal .lp-setup .lp-setup-mode-copy>span{font-size:13px;line-height:1.6;color:#665b4a}
+    .pocket-st-modal :is(.lp-input,.text_pole,.lp-select,.lp-textarea){background:#f4eddf;color:#30291f;border:1px solid #b5a58a;min-height:42px;padding:10px;border-radius:9px;font:inherit;box-shadow:none}
+    .pocket-st-modal :is(.lp-select,select) option{background:#f4eddf;color:#30291f}
+    .pocket-st-modal input::placeholder,.pocket-st-modal textarea::placeholder{color:#716451;opacity:1}
+    .pocket-st-modal input[type=checkbox]{accent-color:#6e5135}
+    .pocket-st-modal .menu_button{background:#e6d8bf;color:#30291f;border:1px solid #b5a58a;border-radius:9px;min-height:40px;padding:9px 14px;font:600 13px/1.4 system-ui,sans-serif;text-shadow:none;box-shadow:none}
+    .pocket-st-modal :is(button,input,select,textarea):focus-visible{outline:2px solid #6e5135;outline-offset:3px}
+    .pocket-st-modal .pocket-st-field{display:grid;gap:6px;margin:12px 0;font-weight:600;color:#30291f}
+    .pocket-st-modal .pocket-st-field:has(input[type=checkbox]){display:flex;align-items:flex-start;gap:10px;font-weight:400}
+    .pocket-st-modal .pocket-st-field:has(input[type=checkbox]) input{order:-1;flex:none;margin-top:5px}
+    .pocket-st-modal .pocket-st-independent-api{display:grid;gap:8px;padding:16px;border:1px solid #ccbea6;border-radius:12px;background:#efe5d2}
+    .pocket-st-modal .pocket-st-independent-api h3{font-size:15px;margin:0;color:#30291f}
+    .pocket-st-modal .pocket-st-independent-api .lp-row-between{display:flex;gap:8px;flex-wrap:wrap}
   `
   doc.head.append(style)
   scope(() => style.remove())
@@ -338,7 +356,7 @@ export function createFrontendHost(options: FrontendHostOptions): any {
     const dismiss = () => { closed.emit(undefined); owner.destroy() }
     owner.listen(close,'click',dismiss); owner.listen(dialog,'cancel',event => { event.preventDefault(); dismiss() })
     if (typeof dialog.showModal === 'function') dialog.showModal(); else dialog.open = true
-    return {root,close:dismiss,destroy:owner.destroy,onClose:closed.on}
+    return {root,dismiss,onDismiss:closed.on,close:dismiss,destroy:owner.destroy,onClose:closed.on}
   }
   function findMessageElement(id: string): HTMLElement | null {
     const ctx = options.getContext(), index = (ctx.chat || []).findIndex((message: any,at: number) => (message.extra?.pocketSTId || ctx.pocketNativeMessageId?.(message,at)) === id)

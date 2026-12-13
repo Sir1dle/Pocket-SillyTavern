@@ -5,23 +5,25 @@ export function renderIndependentApiSettings(service: any, options: { onSaved?: 
     const root = document.createElement('section');
     root.className = 'pocket-st-independent-api lp-card lp-settings-section';
     root.dataset.pocketIndependentApi = 'true';
-    const title = document.createElement('h3'); title.textContent = 'Independent API';
+    const title = document.createElement('h3'); title.textContent = 'Use a separate API (optional)';
     const description = document.createElement('p'); description.className = 'lp-copy';
-    description.textContent = 'Optional: use a separate OpenAI-compatible provider for Pocket. Your character-card chat connection is not changed. Explicit Pocket sidecar selections still take precedence.';
+    description.textContent = 'Leave this off to use your SillyTavern chat connection. To use another OpenAI-compatible provider for Pocket only, tick the box, fill in the three fields, then choose Save & test API. Your character-chat connection stays unchanged.';
     root.append(title, description);
-    function field(label: string, name: string, type = 'text') {
+    function field(label: string, name: string, type = 'text', hint = '') {
         const row = document.createElement('label'); row.className = 'lp-field pocket-st-field';
         const text = document.createElement('span'); text.textContent = label;
         const input = document.createElement('input'); input.name = name; input.type = type;
         input.className = type === 'checkbox' ? '' : 'text_pole lp-input';
         input.disabled = true; input.autocomplete = 'off';
-        row.append(text, input); root.append(row);
+        row.append(text, input);
+        if (hint) { const help = document.createElement('small'); help.className = 'lp-copy'; help.textContent = hint; row.append(help); }
+        root.append(row);
         return input;
     }
-    const enabled = field('Use independent API by default for Pocket', 'pocket_api_enabled', 'checkbox');
-    const baseUrl = field('API base URL', 'pocket_api_base_url', 'url'); baseUrl.placeholder = 'https://your-provider.example/v1';
-    const key = field('API key', 'pocket_api_key', 'password'); key.maxLength = 4096;
-    const model = field('Model name', 'pocket_api_model'); model.placeholder = 'Provider model ID';
+    const enabled = field('Use a separate API for Pocket', 'pocket_api_enabled', 'checkbox');
+    const baseUrl = field('API base URL', 'pocket_api_base_url', 'url', 'Use the provider’s API address, usually ending in /v1. Do not add /chat/completions.'); baseUrl.placeholder = 'https://your-provider.example/v1';
+    const key = field('API key', 'pocket_api_key', 'password', 'Paste this provider’s key. Leave blank only if your provider does not require one.'); key.maxLength = 4096;
+    const model = field('Model name', 'pocket_api_model', 'text', 'Enter the exact model ID listed by your provider, not a display nickname.'); model.placeholder = 'Provider model ID';
     const remember = field('Remember API key in this browser', 'pocket_api_remember_key', 'checkbox');
     const privacy = document.createElement('p'); privacy.className = 'lp-copy';
     privacy.textContent = 'Keys stay in memory unless you choose Remember. Remembered keys are stored in this browser, separately from Pocket backups and SillyTavern chat settings. Browser storage is not encrypted; other same-origin code may access it. Leave the key blank only for a provider that needs no key.';
@@ -29,8 +31,8 @@ export function renderIndependentApiSettings(service: any, options: { onSaved?: 
     const status = document.createElement('p'); status.className = 'lp-copy'; status.setAttribute('role', 'status');
     status.dataset.pocketApiStatus = 'true'; status.textContent = 'Loading connection…';
     const actions = document.createElement('div'); actions.className = 'lp-row-between';
-    const save = document.createElement('button'); save.type = 'button'; save.className = 'menu_button lp-button'; save.textContent = 'Save connection'; save.disabled = true;
-    const test = document.createElement('button'); test.type = 'button'; test.className = 'menu_button lp-button'; test.textContent = 'Save & test connection'; test.disabled = true;
+    const save = document.createElement('button'); save.type = 'button'; save.className = 'menu_button lp-button'; save.textContent = 'Save API settings'; save.disabled = true;
+    const test = document.createElement('button'); test.type = 'button'; test.className = 'menu_button lp-button'; test.textContent = 'Save & test API'; test.disabled = true;
     const clear = document.createElement('button'); clear.type = 'button'; clear.className = 'menu_button lp-button lp-button-quiet'; clear.textContent = 'Clear API key'; clear.disabled = true;
     actions.append(save, test, clear); root.append(actions, status);
     let touchedKey = false;

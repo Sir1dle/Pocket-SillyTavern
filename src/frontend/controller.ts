@@ -354,6 +354,7 @@ class PocketController {
   private customStyle: HTMLStyleElement
   private setupModalOpen = false
   private setupModalBody: HTMLDivElement | null = null
+  private setupConnectionSettings: HTMLElement | null = null
   private setupModalDismiss: (() => void) | null = null
   private authoringSheetDismiss: (() => void) | undefined
   private setupPersonaEditing = false
@@ -4527,6 +4528,7 @@ class PocketController {
       this.setupModalOpen = false
       this.setupPersonaEditing = false
       this.setupModalBody = null
+      this.setupConnectionSettings = null
       this.setupModalDismiss = null
     })
   }
@@ -4541,7 +4543,7 @@ class PocketController {
     const hero = el('header', 'lp-setup-hero')
     const diagram = el('div', 'lp-setup-diagram'); diagram.innerHTML = PHONE_ICON; diagram.setAttribute('aria-hidden', 'true')
     const intro = el('div', 'lp-setup-intro')
-    intro.append(el('div', 'lp-setup-code', 'POCKET / INITIALIZE'), el('h1', 'lp-setup-title', 'A phone for your story.'), el('p', 'lp-copy', 'Connect a model, choose its owner, and bring your world along.'))
+    intro.append(el('div', 'lp-setup-code', 'POCKET / INITIALIZE'), el('h1', 'lp-setup-title', 'A phone for your story.'), el('p', 'lp-copy', 'Follow these four steps: choose who writes your messages, connect an AI model, choose the phone owner, and optionally import your current scene. Opening setup does not send a model request.'))
     hero.append(intro, diagram); body.appendChild(hero)
     const stage = (section: HTMLElement, number: string, title: string, status: string, ready = false) => {
       section.classList.add('lp-setup-stage'); section.dataset.setupStage = number
@@ -4551,10 +4553,10 @@ class PocketController {
       heading.append(index, el('h2', 'lp-setup-stage-title', title), badge); section.prepend(heading)
     }
     const authorship = el('section', 'lp-card lp-settings-section')
-    stage(authorship, '01', 'Who writes your character?', 'This chat')
+    stage(authorship, '01', 'Who writes your phone messages?', 'This chat')
     const mode = el('input'); mode.type = 'hidden'; mode.value = state.setup.authorship || 'roleplay'
-    const modes = el('div', 'lp-setup-modes'); modes.setAttribute('role', 'radiogroup'); modes.setAttribute('aria-label', 'Character authorship')
-    for (const [value, title, copy] of [['roleplay', 'Roleplay', 'You write your character. Pocket writes the people around them.'], ['impersonation', 'Impersonation', 'AI can write both sides, including your character’s phone messages.']] as const) {
+    const modes = el('div', 'lp-setup-modes'); modes.setAttribute('role', 'radiogroup'); modes.setAttribute('aria-label', 'Who writes your phone messages')
+    for (const [value, title, copy] of [['roleplay', 'I write my messages', 'Recommended for normal roleplay: you write your character. Pocket writes the replies from other people.'], ['impersonation', 'AI writes both sides', 'The model may also write your character’s phone messages. You can still send messages yourself.']] as const) {
       const choice = el('label', 'lp-setup-mode'); const radio = el('input'); radio.type = 'radio'; radio.name = 'pocket-authorship-' + this.surfaceId; radio.value = value; radio.checked = mode.value === value
       const wording = el('span', 'lp-setup-mode-copy'); wording.append(el('strong', '', title), el('span', '', copy))
       radio.addEventListener('change', () => { if (!radio.checked) return; mode.value = value; this.send('lumiphone:set_authorship', { authorship: value }) })
@@ -4569,10 +4571,10 @@ class PocketController {
     const llmReady = Boolean(this.caps?.generation && effective?.configured)
     const llm = el('section', 'lp-card lp-settings-section')
     llm.append(
-      el('strong', '', effective?.name || 'No effective connection'),
+      el('strong', '', effective?.name || 'No model connection yet'),
       el('p', 'lp-copy', effective
         ? `${effective.provider} · ${effective.model || 'model not set'}`
-        : 'Pocket needs a usable Lumiverse text-generation connection.'),
+        : 'Choose a working connection in your chat host, or enter a separate API below.'),
     )
     if (latestTest) {
       llm.appendChild(el('p', 'lp-copy',
@@ -4580,9 +4582,10 @@ class PocketController {
           : latestTest.status === 'completed' ? `✓ Test passed · ${latestTest.latencyMs ?? 0} ms`
             : `Test failed · ${latestTest.error || 'Unknown provider error'}`))
     }
-    stage(llm, '02', 'Connect your model', llmReady ? 'Connected' : 'Needs connection', llmReady)
+    stage(llm, '02', 'Connect an AI model', llmReady ? 'Connected' : 'Needs connection', llmReady)
+    llm.appendChild(el('p', 'lp-copy', 'By default, Pocket uses your SillyTavern chat connection. To use another provider, fill in the API URL, key and model below. This does not change your character-chat connection.'))
     const llmActions = el('div', 'lp-row')
-    const test = button('Test LLM', 'lp-button lp-button-quiet')
+    const test = button('Test current connection', 'lp-button lp-button-quiet')
     test.disabled = !this.caps?.generation || latestTest?.status === 'started'
     test.addEventListener('click', () => {
       test.disabled = true
@@ -4593,7 +4596,7 @@ class PocketController {
         sidecarModelOverride: this.preferences.sidecarModelOverride,
       })
     })
-    const configureLlm = button('Generation settings', 'lp-button lp-button-quiet')
+    const configureLlm = button('More generation settings', 'lp-button lp-button-quiet')
     configureLlm.addEventListener('click', () => {
       this.setupModalDismiss?.()
       this.openPocket({ app: 'settings', section: 'generation' })
@@ -4606,6 +4609,15 @@ class PocketController {
       const attach = () => { if (stopped || handle || !target.isConnected) return; observer?.disconnect(); handle = mount() }
       queueMicrotask(() => { if (stopped) return; if (target.isConnected) attach(); else { observer = new MutationObserver(attach); observer.observe(document.body, { childList: true, subtree: true }) } })
     }
+    const nativeUi = (this.ctx as any).sillytavern
+    if (typeof nativeUi?.renderIndependentApiSettings === 'function') {
+      // Keep this form alive while connection diagnostics rerender the setup steps.
+      this.setupConnectionSettings ||= nativeUi.renderIndependentApiSettings({
+        onSaved: () => this.updatePreferences({ ...this.preferences, generationMode: 'roleplay', sidecarConnectionId: '', sidecarModelOverride: '' }),
+        onError: (error: Error) => this.showError(error.message),
+      })
+      llm.append(this.setupConnectionSettings!)
+    } else {
     const sourceControls = el('div', 'lp-setup-generation')
     const source = el('select', 'lp-select'); source.setAttribute('aria-label', 'Pocket generation source')
     for (const [value, label] of [['roleplay', 'Follow roleplay connection'], ['sidecar', 'Choose a Pocket connection']]) {
@@ -4638,19 +4650,20 @@ class PocketController {
       sourceControls.append(connectionLabel, modelLabel)
     }
     llm.append(sourceControls)
+    }
 
     const personaReady = Boolean(state.setup.personaConfigured)
     const persona = el('section', 'lp-card lp-settings-section')
     persona.append(
       el('strong', '', personaReady ? state.pocketPersona.displayName : (this.activePersona?.name || 'Choose the phone owner')),
       el('p', 'lp-copy', personaReady
-        ? 'This character owns Pocket and is the recipient role for private DMs.'
-        : 'Choose who Pocket follows as the phone owner.'),
+        ? 'This is the person you play: the owner of this phone and the recipient of its private messages.'
+        : 'Choose the person you play, not the character you are chatting with. Use your current persona or customize the owner below. This does not edit your SillyTavern persona or character card.'),
     )
     stage(persona, '03', 'Choose the phone owner', personaReady ? 'Linked' : 'Choose owner', personaReady)
     const personaActions = el('div', 'lp-row')
     if (this.activePersona) {
-      const follow = button(`Follow ${this.activePersona.name}`, 'lp-button')
+      const follow = button(`Use ${this.activePersona.name} as owner`, 'lp-button')
       follow.addEventListener('click', () => {
         follow.disabled = true
         follow.textContent = 'Saving…'
@@ -4658,7 +4671,7 @@ class PocketController {
       })
       personaActions.appendChild(follow)
     }
-    const customize = button('Customize', 'lp-button lp-button-quiet')
+    const customize = button('Customize phone owner', 'lp-button lp-button-quiet')
     customize.addEventListener('click', () => {
       this.setupPersonaEditing = true
       this.personaPreview = null
@@ -4671,32 +4684,32 @@ class PocketController {
     const goal = state.events.find((event) => event.lane === 'Current goal' && !event.completed)
     const world = el('section', 'lp-card lp-settings-section')
     world.append(
-      el('strong', '', worldStatus === 'seeded' ? 'Seeded from this roleplay' : worldStatus === 'skipped' ? 'Skipped' : 'No world baseline yet'),
+      el('strong', '', worldStatus === 'seeded' ? 'Imported from this chat' : worldStatus === 'skipped' ? 'Skipped' : 'No scene imported yet'),
       el('p', 'lp-copy',
         worldStatus === 'seeded'
-          ? goal ? `Timeline goal: ${goal.title}` : 'Weather and Timeline were seeded; no clear current goal was found.'
+          ? goal ? `Timeline goal: ${goal.title}` : 'Scene weather and Timeline are ready; no current goal was found in the chat.'
           : worldStatus === 'skipped'
-            ? 'Pocket will start without situational first-turn hooks. You can add world state later.'
-            : 'Seed a sanitized world snapshot from the current RP. Raw narrative is not used as phone history.'),
+            ? 'Skipped for now. You can import scene details later.'
+            : 'This step is optional. Import the current roleplay scene to set fictional scene details, weather and Timeline events. This asks the model to read the chat; it does not copy the chat into phone messages.'),
     )
-    stage(world, '04', 'Bring in your world', worldStatus === 'seeded' ? 'Seeded' : 'Optional', worldStatus === 'seeded')
+    stage(world, '04', 'Import your current scene', worldStatus === 'seeded' ? 'Imported' : 'Optional', worldStatus === 'seeded')
     const worldActions = el('div', 'lp-row')
     const worldOperation = [...this.operations.values()].find((entry) => entry.task === 'world-seed' && entry.phase !== 'complete' && entry.phase !== 'error')
-    const seed = button(worldOperation ? 'Seeding…' : worldStatus === 'seeded' ? 'Reseed from RP' : 'Seed from current RP', 'lp-button')
+    const seed = button(worldOperation ? 'Importing…' : worldStatus === 'seeded' ? 'Import scene again' : 'Import current scene', 'lp-button')
     seed.disabled = !this.caps?.generation || Boolean(worldOperation)
     seed.addEventListener('click', () => {
       seed.disabled = true
-      seed.textContent = 'Seeding…'
+      seed.textContent = 'Importing…'
       const operationRequestId = this.send('lumiphone:setup_world_seed', { timezoneOffsetMinutes: new Date().getTimezoneOffset() })
       const progress = el('div', 'lp-operation-progress')
       progress.dataset.operationRequest = operationRequestId
       progress.dataset.phase = 'generating'
       progress.setAttribute('role', 'status')
-      const label = el('strong', '', 'Reading roleplay and seeding world…'); label.dataset.operationMessage = 'true'
+      const label = el('strong', '', 'Reading the chat and importing scene details…'); label.dataset.operationMessage = 'true'
       progress.append(el('span', 'lp-indeterminate'), label)
       world.appendChild(progress)
     })
-    const skip = button('Skip', 'lp-button lp-button-quiet')
+    const skip = button('Skip scene import', 'lp-button lp-button-quiet')
     skip.addEventListener('click', () => this.send('lumiphone:setup_world_skip'))
     worldActions.append(seed, skip)
     world.appendChild(worldActions)
@@ -4712,7 +4725,7 @@ class PocketController {
 
     const start = button('Start Pocket', 'lp-button')
     start.disabled = !llmReady || !personaReady
-    start.title = !llmReady ? 'Pocket needs a working LLM first.' : !personaReady ? 'Choose the phone owner first.' : ''
+    start.title = !llmReady ? 'Connect an AI model in step 2 first.' : !personaReady ? 'Choose the phone owner in step 3 first.' : ''
     start.addEventListener('click', () => {
       start.disabled = true
       start.textContent = 'Starting…'
@@ -4726,7 +4739,7 @@ class PocketController {
     })
 
     const footer = el('footer', 'lp-setup-footer')
-    const readiness = el('p', 'lp-copy', !llmReady ? 'Connect a model to continue.' : !personaReady ? 'Choose a phone owner to continue.' : 'Your phone is ready. World setup is optional.'); readiness.setAttribute('role', 'status')
+    const readiness = el('p', 'lp-copy', !llmReady ? 'Complete step 2: connect an AI model. Scene import is optional.' : !personaReady ? 'Complete step 3: choose the phone owner. Scene import is optional.' : 'Your phone is ready. Scene import is optional; you can start now.'); readiness.setAttribute('role', 'status')
     start.classList.add('lp-setup-start'); footer.append(readiness, later, start)
     body.append(authorship, llm, persona, world, footer)
   }
@@ -4751,12 +4764,12 @@ class PocketController {
     body.append(
       back,
       el('div', 'lp-setup-code', 'POCKET / IDENTITY'),
-      el('h1', 'lp-setup-title', 'Make it their phone.'),
-      el('p', 'lp-copy', 'Keep this compact and useful for texting. Pocket does not need a full prose character card to generate a DM.'),
+      el('h1', 'lp-setup-title', 'Customize the phone owner'),
+      el('p', 'lp-copy', 'Choose a name, pronouns and a short texting profile for the person you play. These details only belong to Pocket; they do not edit your SillyTavern persona or character card.'),
     )
 
     const source = el('select', 'lp-select')
-    for (const [value, label] of [['lumiverse', 'Follow Lumiverse Persona'], ['manual', 'Use Pocket profile']] as const) {
+    for (const [value, label] of [['lumiverse', (this.ctx as any).sillytavern ? 'Follow SillyTavern persona' : 'Follow Lumiverse persona'], ['manual', 'Use a custom Pocket profile']] as const) {
       const option = el('option', '', label)
       option.value = value
       option.selected = profile.source === value || (profile.source === 'generated' && value === 'manual')

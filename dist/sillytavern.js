@@ -43117,6 +43117,7 @@ var PocketController = class {
   customStyle;
   setupModalOpen = false;
   setupModalBody = null;
+  setupConnectionSettings = null;
   setupModalDismiss = null;
   authoringSheetDismiss;
   setupPersonaEditing = false;
@@ -48557,6 +48558,7 @@ ${body}`;
       this.setupModalOpen = false;
       this.setupPersonaEditing = false;
       this.setupModalBody = null;
+      this.setupConnectionSettings = null;
       this.setupModalDismiss = null;
     });
   }
@@ -48571,7 +48573,7 @@ ${body}`;
     diagram.innerHTML = PHONE_ICON;
     diagram.setAttribute("aria-hidden", "true");
     const intro = el("div", "lp-setup-intro");
-    intro.append(el("div", "lp-setup-code", "POCKET / INITIALIZE"), el("h1", "lp-setup-title", "A phone for your story."), el("p", "lp-copy", "Connect a model, choose its owner, and bring your world along."));
+    intro.append(el("div", "lp-setup-code", "POCKET / INITIALIZE"), el("h1", "lp-setup-title", "A phone for your story."), el("p", "lp-copy", "Follow these four steps: choose who writes your messages, connect an AI model, choose the phone owner, and optionally import your current scene. Opening setup does not send a model request."));
     hero.append(intro, diagram);
     body.appendChild(hero);
     const stage2 = (section, number, title2, status, ready = false) => {
@@ -48586,14 +48588,14 @@ ${body}`;
       section.prepend(heading);
     };
     const authorship = el("section", "lp-card lp-settings-section");
-    stage2(authorship, "01", "Who writes your character?", "This chat");
+    stage2(authorship, "01", "Who writes your phone messages?", "This chat");
     const mode = el("input");
     mode.type = "hidden";
     mode.value = state.setup.authorship || "roleplay";
     const modes = el("div", "lp-setup-modes");
     modes.setAttribute("role", "radiogroup");
-    modes.setAttribute("aria-label", "Character authorship");
-    for (const [value, title2, copy] of [["roleplay", "Roleplay", "You write your character. Pocket writes the people around them."], ["impersonation", "Impersonation", "AI can write both sides, including your character\u2019s phone messages."]]) {
+    modes.setAttribute("aria-label", "Who writes your phone messages");
+    for (const [value, title2, copy] of [["roleplay", "I write my messages", "Recommended for normal roleplay: you write your character. Pocket writes the replies from other people."], ["impersonation", "AI writes both sides", "The model may also write your character\u2019s phone messages. You can still send messages yourself."]]) {
       const choice2 = el("label", "lp-setup-mode");
       const radio = el("input");
       radio.type = "radio";
@@ -48616,8 +48618,8 @@ ${body}`;
     const llmReady = Boolean(this.caps?.generation && effective?.configured);
     const llm = el("section", "lp-card lp-settings-section");
     llm.append(
-      el("strong", "", effective?.name || "No effective connection"),
-      el("p", "lp-copy", effective ? `${effective.provider} \xB7 ${effective.model || "model not set"}` : "Pocket needs a usable Lumiverse text-generation connection.")
+      el("strong", "", effective?.name || "No model connection yet"),
+      el("p", "lp-copy", effective ? `${effective.provider} \xB7 ${effective.model || "model not set"}` : "Choose a working connection in your chat host, or enter a separate API below.")
     );
     if (latestTest) {
       llm.appendChild(el(
@@ -48626,9 +48628,10 @@ ${body}`;
         latestTest.status === "started" ? "\u25CF Testing\u2026" : latestTest.status === "completed" ? `\u2713 Test passed \xB7 ${latestTest.latencyMs ?? 0} ms` : `Test failed \xB7 ${latestTest.error || "Unknown provider error"}`
       ));
     }
-    stage2(llm, "02", "Connect your model", llmReady ? "Connected" : "Needs connection", llmReady);
+    stage2(llm, "02", "Connect an AI model", llmReady ? "Connected" : "Needs connection", llmReady);
+    llm.appendChild(el("p", "lp-copy", "By default, Pocket uses your SillyTavern chat connection. To use another provider, fill in the API URL, key and model below. This does not change your character-chat connection."));
     const llmActions = el("div", "lp-row");
-    const test = button("Test LLM", "lp-button lp-button-quiet");
+    const test = button("Test current connection", "lp-button lp-button-quiet");
     test.disabled = !this.caps?.generation || latestTest?.status === "started";
     test.addEventListener("click", () => {
       test.disabled = true;
@@ -48639,7 +48642,7 @@ ${body}`;
         sidecarModelOverride: this.preferences.sidecarModelOverride
       });
     });
-    const configureLlm = button("Generation settings", "lp-button lp-button-quiet");
+    const configureLlm = button("More generation settings", "lp-button lp-button-quiet");
     configureLlm.addEventListener("click", () => {
       this.setupModalDismiss?.();
       this.openPocket({ app: "settings", section: "generation" });
@@ -48669,56 +48672,65 @@ ${body}`;
         }
       });
     };
-    const sourceControls = el("div", "lp-setup-generation");
-    const source2 = el("select", "lp-select");
-    source2.setAttribute("aria-label", "Pocket generation source");
-    for (const [value, label] of [["roleplay", "Follow roleplay connection"], ["sidecar", "Choose a Pocket connection"]]) {
-      const option = el("option", "", label);
-      option.value = value;
-      option.selected = this.preferences.generationMode === value;
-      source2.append(option);
-    }
-    source2.addEventListener("change", () => {
-      this.updatePreferences({ ...this.preferences, generationMode: source2.value === "sidecar" ? "sidecar" : "roleplay" });
-      this.renderFirstChatSetupBody();
-    });
-    sourceControls.append(source2);
-    if (this.preferences.generationMode === "sidecar") {
-      const connectionMount = el("div", "lp-model-combobox");
-      const connectionOptions = (this.generation?.connections || []).map((entry) => ({ value: entry.id, label: entry.name, sublabel: `${entry.provider} \xB7 ${entry.model || "Choose model"}` }));
-      const changeConnection = (value) => {
-        this.updatePreferences({ ...this.preferences, sidecarConnectionId: value, sidecarModelOverride: "" });
-        this.renderFirstChatSetupBody();
-      };
-      if (this.ctx.components.mountSelect) {
-        afterAttachment(connectionMount, () => this.ctx.components.mountSelect(connectionMount, { value: this.preferences.sidecarConnectionId, options: connectionOptions, ariaLabel: "Pocket connection", placeholder: "Choose connection", portal: false, className: "lp-setup-connection-select", maxHeight: 220, onChange: changeConnection }));
-      } else {
-        const connection = el("select", "lp-select");
-        connection.setAttribute("aria-label", "Pocket connection");
-        connection.append(new Option("Choose connection", ""));
-        for (const entry of connectionOptions) connection.append(new Option(entry.label, entry.value, false, entry.value === this.preferences.sidecarConnectionId));
-        connection.addEventListener("change", () => changeConnection(connection.value));
-        connectionMount.append(connection);
+    const nativeUi = this.ctx.sillytavern;
+    if (typeof nativeUi?.renderIndependentApiSettings === "function") {
+      this.setupConnectionSettings ||= nativeUi.renderIndependentApiSettings({
+        onSaved: () => this.updatePreferences({ ...this.preferences, generationMode: "roleplay", sidecarConnectionId: "", sidecarModelOverride: "" }),
+        onError: (error) => this.showError(error.message)
+      });
+      llm.append(this.setupConnectionSettings);
+    } else {
+      const sourceControls = el("div", "lp-setup-generation");
+      const source2 = el("select", "lp-select");
+      source2.setAttribute("aria-label", "Pocket generation source");
+      for (const [value, label] of [["roleplay", "Follow roleplay connection"], ["sidecar", "Choose a Pocket connection"]]) {
+        const option = el("option", "", label);
+        option.value = value;
+        option.selected = this.preferences.generationMode === value;
+        source2.append(option);
       }
-      const modelMount = el("div", "lp-model-combobox");
-      afterAttachment(modelMount, () => this.ctx.components.mountModelCombobox(modelMount, { value: this.preferences.sidecarModelOverride, connection: { kind: "llm", id: this.preferences.sidecarConnectionId || void 0 }, disabled: !this.preferences.sidecarConnectionId, appearance: "standard", placeholder: "Use connection model", onChange: (value) => this.updatePreferences({ ...this.preferences, sidecarModelOverride: value }) }));
-      const connectionLabel = el("div", "lp-setup-field", "Connection");
-      connectionLabel.append(connectionMount);
-      const modelLabel = el("div", "lp-setup-field", "Model");
-      modelLabel.append(modelMount);
-      sourceControls.append(connectionLabel, modelLabel);
+      source2.addEventListener("change", () => {
+        this.updatePreferences({ ...this.preferences, generationMode: source2.value === "sidecar" ? "sidecar" : "roleplay" });
+        this.renderFirstChatSetupBody();
+      });
+      sourceControls.append(source2);
+      if (this.preferences.generationMode === "sidecar") {
+        const connectionMount = el("div", "lp-model-combobox");
+        const connectionOptions = (this.generation?.connections || []).map((entry) => ({ value: entry.id, label: entry.name, sublabel: `${entry.provider} \xB7 ${entry.model || "Choose model"}` }));
+        const changeConnection = (value) => {
+          this.updatePreferences({ ...this.preferences, sidecarConnectionId: value, sidecarModelOverride: "" });
+          this.renderFirstChatSetupBody();
+        };
+        if (this.ctx.components.mountSelect) {
+          afterAttachment(connectionMount, () => this.ctx.components.mountSelect(connectionMount, { value: this.preferences.sidecarConnectionId, options: connectionOptions, ariaLabel: "Pocket connection", placeholder: "Choose connection", portal: false, className: "lp-setup-connection-select", maxHeight: 220, onChange: changeConnection }));
+        } else {
+          const connection = el("select", "lp-select");
+          connection.setAttribute("aria-label", "Pocket connection");
+          connection.append(new Option("Choose connection", ""));
+          for (const entry of connectionOptions) connection.append(new Option(entry.label, entry.value, false, entry.value === this.preferences.sidecarConnectionId));
+          connection.addEventListener("change", () => changeConnection(connection.value));
+          connectionMount.append(connection);
+        }
+        const modelMount = el("div", "lp-model-combobox");
+        afterAttachment(modelMount, () => this.ctx.components.mountModelCombobox(modelMount, { value: this.preferences.sidecarModelOverride, connection: { kind: "llm", id: this.preferences.sidecarConnectionId || void 0 }, disabled: !this.preferences.sidecarConnectionId, appearance: "standard", placeholder: "Use connection model", onChange: (value) => this.updatePreferences({ ...this.preferences, sidecarModelOverride: value }) }));
+        const connectionLabel = el("div", "lp-setup-field", "Connection");
+        connectionLabel.append(connectionMount);
+        const modelLabel = el("div", "lp-setup-field", "Model");
+        modelLabel.append(modelMount);
+        sourceControls.append(connectionLabel, modelLabel);
+      }
+      llm.append(sourceControls);
     }
-    llm.append(sourceControls);
     const personaReady = Boolean(state.setup.personaConfigured);
     const persona2 = el("section", "lp-card lp-settings-section");
     persona2.append(
       el("strong", "", personaReady ? state.pocketPersona.displayName : this.activePersona?.name || "Choose the phone owner"),
-      el("p", "lp-copy", personaReady ? "This character owns Pocket and is the recipient role for private DMs." : "Choose who Pocket follows as the phone owner.")
+      el("p", "lp-copy", personaReady ? "This is the person you play: the owner of this phone and the recipient of its private messages." : "Choose the person you play, not the character you are chatting with. Use your current persona or customize the owner below. This does not edit your SillyTavern persona or character card.")
     );
     stage2(persona2, "03", "Choose the phone owner", personaReady ? "Linked" : "Choose owner", personaReady);
     const personaActions = el("div", "lp-row");
     if (this.activePersona) {
-      const follow = button(`Follow ${this.activePersona.name}`, "lp-button");
+      const follow = button(`Use ${this.activePersona.name} as owner`, "lp-button");
       follow.addEventListener("click", () => {
         follow.disabled = true;
         follow.textContent = "Saving\u2026";
@@ -48726,7 +48738,7 @@ ${body}`;
       });
       personaActions.appendChild(follow);
     }
-    const customize = button("Customize", "lp-button lp-button-quiet");
+    const customize = button("Customize phone owner", "lp-button lp-button-quiet");
     customize.addEventListener("click", () => {
       this.setupPersonaEditing = true;
       this.personaPreview = null;
@@ -48738,32 +48750,32 @@ ${body}`;
     const goal = state.events.find((event) => event.lane === "Current goal" && !event.completed);
     const world = el("section", "lp-card lp-settings-section");
     world.append(
-      el("strong", "", worldStatus === "seeded" ? "Seeded from this roleplay" : worldStatus === "skipped" ? "Skipped" : "No world baseline yet"),
+      el("strong", "", worldStatus === "seeded" ? "Imported from this chat" : worldStatus === "skipped" ? "Skipped" : "No scene imported yet"),
       el(
         "p",
         "lp-copy",
-        worldStatus === "seeded" ? goal ? `Timeline goal: ${goal.title}` : "Weather and Timeline were seeded; no clear current goal was found." : worldStatus === "skipped" ? "Pocket will start without situational first-turn hooks. You can add world state later." : "Seed a sanitized world snapshot from the current RP. Raw narrative is not used as phone history."
+        worldStatus === "seeded" ? goal ? `Timeline goal: ${goal.title}` : "Scene weather and Timeline are ready; no current goal was found in the chat." : worldStatus === "skipped" ? "Skipped for now. You can import scene details later." : "This step is optional. Import the current roleplay scene to set fictional scene details, weather and Timeline events. This asks the model to read the chat; it does not copy the chat into phone messages."
       )
     );
-    stage2(world, "04", "Bring in your world", worldStatus === "seeded" ? "Seeded" : "Optional", worldStatus === "seeded");
+    stage2(world, "04", "Import your current scene", worldStatus === "seeded" ? "Imported" : "Optional", worldStatus === "seeded");
     const worldActions = el("div", "lp-row");
     const worldOperation = [...this.operations.values()].find((entry) => entry.task === "world-seed" && entry.phase !== "complete" && entry.phase !== "error");
-    const seed = button(worldOperation ? "Seeding\u2026" : worldStatus === "seeded" ? "Reseed from RP" : "Seed from current RP", "lp-button");
+    const seed = button(worldOperation ? "Importing\u2026" : worldStatus === "seeded" ? "Import scene again" : "Import current scene", "lp-button");
     seed.disabled = !this.caps?.generation || Boolean(worldOperation);
     seed.addEventListener("click", () => {
       seed.disabled = true;
-      seed.textContent = "Seeding\u2026";
+      seed.textContent = "Importing\u2026";
       const operationRequestId = this.send("lumiphone:setup_world_seed", { timezoneOffsetMinutes: (/* @__PURE__ */ new Date()).getTimezoneOffset() });
       const progress = el("div", "lp-operation-progress");
       progress.dataset.operationRequest = operationRequestId;
       progress.dataset.phase = "generating";
       progress.setAttribute("role", "status");
-      const label = el("strong", "", "Reading roleplay and seeding world\u2026");
+      const label = el("strong", "", "Reading the chat and importing scene details\u2026");
       label.dataset.operationMessage = "true";
       progress.append(el("span", "lp-indeterminate"), label);
       world.appendChild(progress);
     });
-    const skip = button("Skip", "lp-button lp-button-quiet");
+    const skip = button("Skip scene import", "lp-button lp-button-quiet");
     skip.addEventListener("click", () => this.send("lumiphone:setup_world_skip"));
     worldActions.append(seed, skip);
     world.appendChild(worldActions);
@@ -48779,7 +48791,7 @@ ${body}`;
     }
     const start2 = button("Start Pocket", "lp-button");
     start2.disabled = !llmReady || !personaReady;
-    start2.title = !llmReady ? "Pocket needs a working LLM first." : !personaReady ? "Choose the phone owner first." : "";
+    start2.title = !llmReady ? "Connect an AI model in step 2 first." : !personaReady ? "Choose the phone owner in step 3 first." : "";
     start2.addEventListener("click", () => {
       start2.disabled = true;
       start2.textContent = "Starting\u2026";
@@ -48791,7 +48803,7 @@ ${body}`;
       this.setupModalDismiss?.();
     });
     const footer = el("footer", "lp-setup-footer");
-    const readiness = el("p", "lp-copy", !llmReady ? "Connect a model to continue." : !personaReady ? "Choose a phone owner to continue." : "Your phone is ready. World setup is optional.");
+    const readiness = el("p", "lp-copy", !llmReady ? "Complete step 2: connect an AI model. Scene import is optional." : !personaReady ? "Complete step 3: choose the phone owner. Scene import is optional." : "Your phone is ready. Scene import is optional; you can start now.");
     readiness.setAttribute("role", "status");
     start2.classList.add("lp-setup-start");
     footer.append(readiness, later, start2);
@@ -48814,11 +48826,11 @@ ${body}`;
     body.append(
       back,
       el("div", "lp-setup-code", "POCKET / IDENTITY"),
-      el("h1", "lp-setup-title", "Make it their phone."),
-      el("p", "lp-copy", "Keep this compact and useful for texting. Pocket does not need a full prose character card to generate a DM.")
+      el("h1", "lp-setup-title", "Customize the phone owner"),
+      el("p", "lp-copy", "Choose a name, pronouns and a short texting profile for the person you play. These details only belong to Pocket; they do not edit your SillyTavern persona or character card.")
     );
     const source2 = el("select", "lp-select");
-    for (const [value, label] of [["lumiverse", "Follow Lumiverse Persona"], ["manual", "Use Pocket profile"]]) {
+    for (const [value, label] of [["lumiverse", this.ctx.sillytavern ? "Follow SillyTavern persona" : "Follow Lumiverse persona"], ["manual", "Use a custom Pocket profile"]]) {
       const option = el("option", "", label);
       option.value = value;
       option.selected = profile.source === value || profile.source === "generated" && value === "manual";
@@ -98675,6 +98687,24 @@ function createFrontendHost(options) {
     .pocket-st-float{position:fixed;z-index:3100;box-sizing:border-box;max-width:100vw;max-height:100dvh}
     .pocket-st-float-content{width:100%;height:100%;min-width:0;min-height:0}
     .pocket-st-float[hidden],.pocket-st-float-content[hidden],.pocket-st-drawer-content[hidden]{display:none!important}
+    dialog.pocket-st-modal{--lumiverse-primary:#6e5135;--lumiverse-text:#30291f;--lumiverse-text-muted:#665b4a;--lumiverse-border:#ccbea6;--lumiverse-bg-elevated:#efe5d2;--lumiverse-fill:#e6d8bf;--lumiverse-fill-subtle:#f4eddf;--lumiverse-text-on-primary:#fff7e9;color-scheme:light;background:#f4eddf;color:#30291f;border:1px solid #c9b99a;border-radius:16px;padding:20px;box-shadow:0 20px 70px #221c1466;font:400 14px/1.6 system-ui,sans-serif}
+    dialog.pocket-st-modal::backdrop{background:#221c1494}
+    .pocket-st-modal>header{display:flex;align-items:center;justify-content:space-between;gap:16px;position:sticky;top:0;z-index:1;padding:4px 0 14px;background:#f4eddf;border-bottom:1px solid #ccbea6;margin-bottom:18px}
+    .pocket-st-modal>header>strong{font-size:18px;color:#30291f}
+    .pocket-st-modal .lp-setup .lp-copy{font-size:14px;line-height:1.65;color:#665b4a}
+    .pocket-st-modal .lp-setup .lp-setup-mode-copy>span{font-size:13px;line-height:1.6;color:#665b4a}
+    .pocket-st-modal :is(.lp-input,.text_pole,.lp-select,.lp-textarea){background:#f4eddf;color:#30291f;border:1px solid #b5a58a;min-height:42px;padding:10px;border-radius:9px;font:inherit;box-shadow:none}
+    .pocket-st-modal :is(.lp-select,select) option{background:#f4eddf;color:#30291f}
+    .pocket-st-modal input::placeholder,.pocket-st-modal textarea::placeholder{color:#716451;opacity:1}
+    .pocket-st-modal input[type=checkbox]{accent-color:#6e5135}
+    .pocket-st-modal .menu_button{background:#e6d8bf;color:#30291f;border:1px solid #b5a58a;border-radius:9px;min-height:40px;padding:9px 14px;font:600 13px/1.4 system-ui,sans-serif;text-shadow:none;box-shadow:none}
+    .pocket-st-modal :is(button,input,select,textarea):focus-visible{outline:2px solid #6e5135;outline-offset:3px}
+    .pocket-st-modal .pocket-st-field{display:grid;gap:6px;margin:12px 0;font-weight:600;color:#30291f}
+    .pocket-st-modal .pocket-st-field:has(input[type=checkbox]){display:flex;align-items:flex-start;gap:10px;font-weight:400}
+    .pocket-st-modal .pocket-st-field:has(input[type=checkbox]) input{order:-1;flex:none;margin-top:5px}
+    .pocket-st-modal .pocket-st-independent-api{display:grid;gap:8px;padding:16px;border:1px solid #ccbea6;border-radius:12px;background:#efe5d2}
+    .pocket-st-modal .pocket-st-independent-api h3{font-size:15px;margin:0;color:#30291f}
+    .pocket-st-modal .pocket-st-independent-api .lp-row-between{display:flex;gap:8px;flex-wrap:wrap}
   `;
   doc.head.append(style);
   scope(() => style.remove());
@@ -99010,7 +99040,7 @@ function createFrontendHost(options) {
     });
     if (typeof dialog.showModal === "function") dialog.showModal();
     else dialog.open = true;
-    return { root, close: dismiss, destroy: owner.destroy, onClose: closed.on };
+    return { root, dismiss, onDismiss: closed.on, close: dismiss, destroy: owner.destroy, onClose: closed.on };
   }
   function findMessageElement(id) {
     const ctx = options.getContext(), index2 = (ctx.chat || []).findIndex((message, at) => (message.extra?.pocketSTId || ctx.pocketNativeMessageId?.(message, at)) === id);
@@ -99293,12 +99323,12 @@ function renderIndependentApiSettings(service, options = {}) {
   root.className = "pocket-st-independent-api lp-card lp-settings-section";
   root.dataset.pocketIndependentApi = "true";
   const title2 = document.createElement("h3");
-  title2.textContent = "Independent API";
+  title2.textContent = "Use a separate API (optional)";
   const description = document.createElement("p");
   description.className = "lp-copy";
-  description.textContent = "Optional: use a separate OpenAI-compatible provider for Pocket. Your character-card chat connection is not changed. Explicit Pocket sidecar selections still take precedence.";
+  description.textContent = "Leave this off to use your SillyTavern chat connection. To use another OpenAI-compatible provider for Pocket only, tick the box, fill in the three fields, then choose Save & test API. Your character-chat connection stays unchanged.";
   root.append(title2, description);
-  function field2(label, name, type = "text") {
+  function field2(label, name, type = "text", hint = "") {
     const row2 = document.createElement("label");
     row2.className = "lp-field pocket-st-field";
     const text8 = document.createElement("span");
@@ -99310,15 +99340,21 @@ function renderIndependentApiSettings(service, options = {}) {
     input3.disabled = true;
     input3.autocomplete = "off";
     row2.append(text8, input3);
+    if (hint) {
+      const help = document.createElement("small");
+      help.className = "lp-copy";
+      help.textContent = hint;
+      row2.append(help);
+    }
     root.append(row2);
     return input3;
   }
-  const enabled = field2("Use independent API by default for Pocket", "pocket_api_enabled", "checkbox");
-  const baseUrl = field2("API base URL", "pocket_api_base_url", "url");
+  const enabled = field2("Use a separate API for Pocket", "pocket_api_enabled", "checkbox");
+  const baseUrl = field2("API base URL", "pocket_api_base_url", "url", "Use the provider\u2019s API address, usually ending in /v1. Do not add /chat/completions.");
   baseUrl.placeholder = "https://your-provider.example/v1";
-  const key2 = field2("API key", "pocket_api_key", "password");
+  const key2 = field2("API key", "pocket_api_key", "password", "Paste this provider\u2019s key. Leave blank only if your provider does not require one.");
   key2.maxLength = 4096;
-  const model = field2("Model name", "pocket_api_model");
+  const model = field2("Model name", "pocket_api_model", "text", "Enter the exact model ID listed by your provider, not a display nickname.");
   model.placeholder = "Provider model ID";
   const remember = field2("Remember API key in this browser", "pocket_api_remember_key", "checkbox");
   const privacy = document.createElement("p");
@@ -99335,12 +99371,12 @@ function renderIndependentApiSettings(service, options = {}) {
   const save = document.createElement("button");
   save.type = "button";
   save.className = "menu_button lp-button";
-  save.textContent = "Save connection";
+  save.textContent = "Save API settings";
   save.disabled = true;
   const test = document.createElement("button");
   test.type = "button";
   test.className = "menu_button lp-button";
-  test.textContent = "Save & test connection";
+  test.textContent = "Save & test API";
   test.disabled = true;
   const clear = document.createElement("button");
   clear.type = "button";

@@ -247,3 +247,31 @@ test('drags only launchers or explicit handles and preserves text selection', t 
   pointer(f, f.dom.window, 'pointermove', 500, 500)
   assert.deepEqual(phone.getPosition(), { x: 50, y: 60 })
 })
+
+test('opens Pocket modals on a warm cream surface instead of browser white', t => {
+  const f = fixture(t)
+  f.host().ui.showModal({ title: 'Set up Pocket', width: 620, maxHeight: 760 })
+  const dialog = document.querySelector('dialog.pocket-st-modal')
+  assert.ok(dialog?.open)
+  assert.equal(f.dom.window.getComputedStyle(dialog).backgroundColor, 'rgb(244, 237, 223)')
+  assert.equal(f.dom.window.getComputedStyle(dialog).colorScheme, 'light')
+  assert.equal(document.querySelector('#send_textarea').value, 'Unsent draft')
+})
+
+test('supports the original Pocket modal dismissal contract without leaked dialogs', t => {
+  const f = fixture(t), host = f.host()
+  const modal = host.ui.showModal({ title: 'Set up Pocket' })
+  assert.equal(typeof modal.onDismiss, 'function')
+  assert.equal(typeof modal.dismiss, 'function')
+  let dismissed = 0
+  modal.onDismiss(() => dismissed++)
+  modal.dismiss(); modal.dismiss()
+  assert.equal(dismissed, 1)
+  assert.equal(document.querySelector('.pocket-st-modal'), null)
+  const reopened = host.ui.showModal({ title: 'Set up Pocket' })
+  reopened.onDismiss(() => dismissed++)
+  document.querySelector('.pocket-st-modal header button').click()
+  assert.equal(dismissed, 2)
+  assert.equal(document.querySelector('.pocket-st-modal'), null)
+})
+
