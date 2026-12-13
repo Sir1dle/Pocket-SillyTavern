@@ -1,9 +1,12 @@
 {
-  "name": "pocket-spindle-extension",
+  "name": "pocket-sillytavern-extension",
   "version": "0.6.0",
   "private": true,
   "type": "module",
   "scripts": {
+    "build:st": "node scripts/build-sillytavern.mjs",
+    "test:st": "node --test tests/sillytavern/*.test.mjs",
+    "verify:st": "node node_modules/typescript/bin/tsc --noEmit && npm run build:st && npm run test:st",
     "build": "bun run build:backend && bun run build:frontend",
     "build:backend": "bun build src/backend.ts --target=bun --format=esm --outfile=dist/backend.js",
     "build:frontend": "bun build src/frontend.ts --target=browser --format=esm --outfile=dist/frontend.js",
@@ -34,6 +37,8 @@
     "test:phone-animation": "node scripts/check-phone-sequence.mjs"
   },
   "devDependencies": {
+    "esbuild": "^0.28.2",
+    "fake-indexeddb": "^6.2.9",
     "jsdom": "^30.0.1",
     "lumiverse-spindle-types": "^0.6.29",
     "typescript": "^5.8.3"

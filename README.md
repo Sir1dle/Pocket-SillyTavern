@@ -2,6 +2,8 @@
 
 # Pocket
 
+> **SillyTavern fork:** install `https://github.com/Sir1dle/Pocket-SillyTavern` in Extensions. The native handset and optional independent API setup are documented in [README-SILLYTAVERN.md](README-SILLYTAVERN.md). The upstream Lumiverse documentation below is preserved.
+
 Pocket is a live-mounted Lumiverse Spindle extension with persistent in-world phones for roleplay chats and independent Freeform sessions.
 
 The extension identifier and storage namespace intentionally remain `lumiphone` so existing installations and roleplay data upgrade in place.

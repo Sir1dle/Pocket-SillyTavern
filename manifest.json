@@ -1,0 +1,12 @@
+{
+  "display_name": "Pocket",
+  "loading_order": 70,
+  "requires": [],
+  "optional": [],
+  "js": "dist/sillytavern.js",
+  "css": "",
+  "author": "kittyafterdark; SillyTavern port by Sir1dle",
+  "version": "0.6.0-st.1",
+  "homePage": "https://github.com/Sir1dle/Pocket-SillyTavern",
+  "auto_update": true
+}
